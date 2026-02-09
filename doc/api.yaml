@@ -1,0 +1,671 @@
+openapi: 3.0.0
+
+servers:
+  - url: "http://localhost:3000"
+info:
+  title: chat app
+  description: chat app messaging application
+  version: 1.0.0
+
+security:
+  - BearerAuth: [ ]
+
+tags:
+  - name: login
+    description: Endpoints for user authentication
+  - name: users
+    description: Endpoints to manage user accounts
+  - name: messages
+    description: Endpoints for sending and retrieving messages
+  - name: groups
+    description: Endpoints for group management
+  - name: conversations
+    description: Endpoints for managing conversations
+  - name: sse
+    description: Server-Sent Events endpoint
+
+paths:
+  /events:
+    get:
+      summary: Server Sent Events endpoint
+      description: Opens a streaming connection for real-time events.
+      operationId: getEvents
+      tags: [ sse ]
+      responses:
+        '200':
+          description: SSE stream of events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized
+  # DONE
+  /session:
+    post:
+      security: [ ]
+      tags: [ login ]
+      summary: Logs in the user
+      description: Authenticate a user and return a session identifier.
+      operationId: doLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserNameRequest"
+      responses:
+        '201':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+
+  /me/name:
+    put:
+      tags: [ users ]
+      summary: Update my username
+      description: Change the current user's username.
+      operationId: setMyUserName
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserNameRequest"
+      responses:
+        '204':
+          description: Username updated
+
+  /me/photo:
+    put:
+      tags: [ users ]
+      summary: Update my profile photo
+      description: Upload or update the current user's profile photo.
+      operationId: setMyPhoto
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Photo updated
+
+  /users/photo:
+    get:
+      tags: [ users ]
+      summary: Get user photo
+      description: Retrieve a user's profile photo by userId.
+      operationId: getPhoto
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User photo
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Bad request, missing or invalid userId
+        '404':
+          description: Photo not found
+
+  /conversation:
+    get:
+      tags: [ conversations ]
+      summary: Get conversation info
+      description: Returns detailed information about a single conversation.
+      operationId: getConversation
+      parameters:
+        - name: conversationId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Single conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationResponse"
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+
+  /conversations:
+    get:
+      tags: [ conversations ]
+      summary: Get my conversations
+      description: Returns a list of all conversations of the current user.
+      operationId: getMyConversations
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 0
+                maxItems: 2147483
+                items:
+                  $ref: "#/components/schemas/ConversationResponse"
+        '400':
+          description: Bad request
+
+  /conversations/dm:
+    post:
+      tags: [ conversations ]
+      summary: Add a DM conversation
+      description: Create a direct message conversation with another user.
+      operationId: addConversationDms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationDmRequest"
+      responses:
+        '201':
+          description: Conversation added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  identifier:
+                    type: integer
+                    minLength: 1
+        '400':
+          description: Bad request
+        '501':
+          description: Conversation already exists or generic error
+
+  /conversations/messages:
+    post:
+      tags: [ messages ]
+      summary: Post a message in a conversation
+      description: Send a text or image message to a conversation.
+      operationId: sendMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageRequest"
+      responses:
+        '204':
+          description: Message sent
+        '403':
+          description: Forbidden
+    get:
+      tags: [ messages ]
+      summary: Get conversation messages
+      description: Retrieve all messages in a conversation.
+      operationId: getConversationMessages
+      parameters:
+        - name: conversationId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Conversation messages
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 0
+                maxItems: 2147483
+                items:
+                  $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden
+        '404':
+          description: Conversation not found
+
+  /messages/forward:
+    post:
+      tags: [ messages ]
+      summary: Forward a message
+      description: Forward an existing message to another conversation.
+      operationId: forwardMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageForwardRequest"
+      responses:
+        '204':
+          description: Message forwarded
+
+  /messages/read:
+    post:
+      tags: [ messages ]
+      summary: Set a message as read
+      description: Set a message as read by its ID.
+      operationId: setMessageRead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageIdRequest"
+      responses:
+        '204':
+          description: Message read
+  /messages:
+    delete:
+      tags: [ messages ]
+      summary: Delete a message
+      description: Remove a message by ID.
+      operationId: deleteMessage
+      parameters:
+        - name: messageId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Message deleted
+
+  /messages/reactions:
+    post:
+      tags: [ messages ]
+      summary: Add a reaction to a message
+      description: Add an emoji reaction to a specific message.
+      operationId: commentMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageReactionRequestPost"
+      responses:
+        '204':
+          description: Reaction added
+    delete:
+      tags: [ messages ]
+      summary: Remove a reaction from a message
+      description: Delete an emoji reaction from a message.
+      operationId: uncommentMessage
+      parameters:
+        - name: reactionId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Reaction removed
+        '403':
+          description: Forbidden
+
+  /groups:
+    post:
+      tags: [ groups ]
+      summary: Create a group
+      description: Create a new group with a given name.
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupCreateRequest"
+      responses:
+        '204':
+          description: Group created
+    get:
+      tags: [ groups ]
+      summary: Get group info
+      description: Retrieve information about a specific group.
+      operationId: getGroup
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Group info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+
+  /groups/users:
+    post:
+      tags: [ groups ]
+      summary: Add user to group
+      description: Add a member to a specific group.
+      operationId: addToGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupUserRequest"
+      responses:
+        '204':
+          description: User added
+        '403':
+          description: Forbidden
+    get:
+      tags: [ groups ]
+      summary: Get group members
+      description: Retrieve all members of a specific group.
+      operationId: getGroupMembers
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 0
+                maxItems: 2147483
+                items:
+                  $ref: "#/components/schemas/UserResponse"
+        '403':
+          description: Forbidden
+    delete:
+      tags: [ groups ]
+      summary: Leave group
+      description: Remove the current user from a group.
+      operationId: leaveGroup
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Left group
+
+  /groups/name:
+    put:
+      tags: [ groups ]
+      summary: Set group name
+      description: Update the name of an existing group.
+      operationId: setGroupName
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetGroupNameRequest"
+      responses:
+        '204':
+          description: Group name updated
+        '403':
+          description: Forbidden
+
+  /groups/photo:
+    put:
+      tags: [ groups ]
+      summary: Set group photo
+      description: Upload or update a group's photo.
+      operationId: setGroupPhoto
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Group photo updated
+        '403':
+          description: Forbidden
+    get:
+      tags: [ groups ]
+      summary: Get group photo
+      description: Retrieve the group's photo.
+      operationId: getGroupPhoto
+      parameters:
+        - name: groupId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Group photo
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Bad request, missing or invalid groupId
+        '403':
+          description: Forbidden
+        '404':
+          description: Photo not found
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    UserNameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 16
+      required: [ name ]
+
+    LoginResponse:
+      type: object
+      properties:
+        identifier:
+          type: integer
+      required: [ identifier ]
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required: [ id, name ]
+
+    GroupIdRequest:
+      type: object
+      properties:
+        groupId:
+          type: integer
+      required: [ groupId ]
+
+    GroupResponse:
+      type: object
+      properties:
+        groupId:
+          type: integer
+        groupName:
+          type: string
+          minLength: 3
+          maxLength: 64
+      required: [ groupId, groupName ]
+
+    GroupCreateRequest:
+      type: object
+      properties:
+        groupName:
+          type: string
+          minLength: 3
+          maxLength: 64
+      required: [ groupName ]
+
+    GroupUserRequest:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/GroupIdRequest"
+        - properties:
+            userId:
+              type: integer
+      required: [ userId ]
+
+    SetGroupNameRequest:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/GroupIdRequest"
+        - properties:
+            groupName:
+              type: string
+              minLength: 3
+              maxLength: 64
+      required: [ groupName ]
+
+    ConversationIdRequest:
+      type: object
+      properties:
+        conversationId:
+          type: integer
+      required: [ conversationId ]
+
+    ConversationRequest:
+      type: object
+      properties:
+        conversationId:
+          type: integer
+      required: [ conversationId ]
+
+    ConversationDmRequest:
+      type: object
+      properties:
+        user2Id:
+          type: integer
+      required: [ user2Id ]
+
+    ConversationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        user2Id:
+          type: integer
+        groupId:
+          type: integer
+      required: [ id, user2Id, groupId ]
+
+    MessageIdRequest:
+      type: object
+      properties:
+        messageId:
+          type: integer
+      required: [ messageId ]
+
+    MessageRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 0
+          maxLength: 2147483
+        image:
+          type: string
+          minLength: 0
+          maxLength: 2147483
+        conversationId:
+          type: integer
+        forwardedFromId:
+          type: integer
+        repliedToId:
+          type: integer
+      required: [ text, image, conversationId, forwardedFromId, repliedToId ]
+
+    MessageResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        senderId:
+          type: integer
+        content:
+          type: string
+        conversationId:
+          type: integer
+        timestamp:
+          type: integer
+        forwardedFromId:
+          type: integer
+        repliedToId:
+          type: integer
+        isRead:
+          type: boolean
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageReactionResponse"
+          minItems: 0
+          maxItems: 2147483
+      required: [ id, senderId, content, conversationId, timestamp, forwardedFromId, repliedToId, isRead, reactions ]
+
+    MessageForwardRequest:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/ConversationIdRequest"
+        - properties:
+            messageId:
+              type: integer
+      required: [ messageId ]
+
+    MessageReactionRequestPost:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/MessageIdRequest"
+        - properties:
+            emoji:
+              type: string
+              minLength: 1
+              maxLength: 1
+      required: [ emoji ]
+
+    MessageReactionResponse:
+      type: object
+      properties:
+        reactionId:
+          type: integer
+        emoji:
+          type: string
+          minLength: 1
+          maxLength: 1
+      required: [ reactionId, emoji ]
